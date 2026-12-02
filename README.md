@@ -2,6 +2,8 @@
 
 Connects a Laravel application to the Servidge core: embeds the assistant widget and keeps the application's **public** content in the index. Private data is never indexed; it will be served through signed tool calls in a later release (docs/decisions/0002).
 
+Works with Laravel 9, 10, 11, 12 and 13 on PHP 8.1 or newer.
+
 ## Install
 
 ```bash
