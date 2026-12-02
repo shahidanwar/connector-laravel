@@ -14,11 +14,11 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Protects tool endpoints: the request must carry a valid signature from
- * the LivingWeb core, made with this application's connector key
+ * the Servidge core, made with this application's connector key
  * (signing.md), within the clock skew, with a nonce not seen before.
- * On success the parsed call is available as $request->attributes->get('livingweb.call').
+ * On success the parsed call is available as $request->attributes->get('servidge.call') (also under 'livingweb.call').
  *
- *   Route::post('livingweb/tools/order_lookup', OrderLookup::class)->middleware('livingweb.tools');
+ *   Route::post('servidge/tools/order_lookup', OrderLookup::class)->middleware('servidge.tools');
  */
 class VerifyToolRequest
 {
@@ -56,7 +56,9 @@ class VerifyToolRequest
             return ToolResult::error('invalid_arguments', 'body is not a tool call');
         }
 
-        $request->attributes->set('livingweb.call', ToolCall::fromArray($body));
+        $call = ToolCall::fromArray($body);
+        $request->attributes->set('servidge.call', $call);
+        $request->attributes->set('livingweb.call', $call);
 
         return $next($request);
     }

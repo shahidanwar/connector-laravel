@@ -9,17 +9,20 @@ use LivingWeb\Connector\Exceptions\ConnectorException;
 use LivingWeb\Connector\Http\CoreClient;
 
 /**
- * php artisan livingweb:tools:register
+ * php artisan servidge:tools:register (alias livingweb:tools:register)
  *
- * Sends the tool definitions from config('livingweb.tools') to the core,
+ * Sends the tool definitions from config('servidge.tools') to the core,
  * replacing the ones this connector key registered before. Run it on
- * deploy, next to livingweb:sync.
+ * deploy, next to servidge:sync.
  */
 class RegisterToolsCommand extends Command
 {
-    protected $signature = 'livingweb:tools:register {--list : Show the tools the core has, without changing anything}';
+    protected $signature = 'servidge:tools:register {--list : Show the tools the core has, without changing anything}';
 
-    protected $description = 'Register this application\'s LivingWeb tools with the core';
+    /** @var array<int, string> */
+    protected $aliases = ['livingweb:tools:register'];
+
+    protected $description = 'Register this application\'s Servidge tools with the core';
 
     public function handle(CoreClient $client): int
     {
@@ -32,9 +35,9 @@ class RegisterToolsCommand extends Command
                 return self::SUCCESS;
             }
 
-            $tools = config('livingweb.tools', []);
+            $tools = config('servidge.tools', []);
             if (! is_array($tools)) {
-                $this->error('config livingweb.tools must be a list of tool definitions');
+                $this->error('config servidge.tools must be a list of tool definitions');
 
                 return self::FAILURE;
             }

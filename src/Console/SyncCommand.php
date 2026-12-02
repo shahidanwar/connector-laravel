@@ -11,9 +11,12 @@ use LivingWeb\Connector\Syncer;
 
 class SyncCommand extends Command
 {
-    protected $signature = 'livingweb:sync {--check : Only verify the connection and show the site}';
+    protected $signature = 'servidge:sync {--check : Only verify the connection and show the site}';
 
-    protected $description = 'Push every indexable record to the LivingWeb core and reconcile removals';
+    /** @var array<int, string> */
+    protected $aliases = ['livingweb:sync'];
+
+    protected $description = 'Push every indexable record to the Servidge core and reconcile removals';
 
     public function handle(CoreClient $client, Syncer $syncer): int
     {
@@ -27,7 +30,7 @@ class SyncCommand extends Command
 
         $this->info(sprintf('Connected as "%s" (account %s, plan %s).', $ping['key']['name'], $ping['account']['name'], $ping['account']['plan']));
 
-        $siteId = (string) config('livingweb.site_id');
+        $siteId = (string) config('servidge.site_id');
         $site = collect($ping['sites'])->firstWhere('id', $siteId);
 
         if ($site === null) {
@@ -42,8 +45,8 @@ class SyncCommand extends Command
             return self::SUCCESS;
         }
 
-        if (config('livingweb.indexable', []) === []) {
-            $this->warn('No indexable models configured (config/livingweb.php, "indexable"). Nothing to sync.');
+        if (config('servidge.indexable', []) === []) {
+            $this->warn('No indexable models configured (config/servidge.php, "indexable"). Nothing to sync.');
 
             return self::SUCCESS;
         }

@@ -1,55 +1,57 @@
 # Laravel connector (`servidge/connector-laravel`)
 
-Connects a Laravel application to the LivingWeb core: embeds the assistant widget and keeps the application's **public** content in the index. Private data is never indexed; it will be served through signed tool calls in a later release (docs/decisions/0002).
+Connects a Laravel application to the Servidge core: embeds the assistant widget and keeps the application's **public** content in the index. Private data is never indexed; it will be served through signed tool calls in a later release (docs/decisions/0002).
 
 ## Install
 
 ```bash
 composer require servidge/connector-laravel
-php artisan vendor:publish --tag=livingweb-config
+php artisan vendor:publish --tag=servidge-config
 ```
 
-If the server can't reach Packagist, download `servidge-connector-laravel.zip` from your site's **Install** page in the LivingWeb portal, put it as it is (don't unzip it) in a `packages` folder in your app's root, and run `composer config repositories.servidge artifact ./packages` before `composer require`.
+If the server can't reach Packagist, download `servidge-connector-laravel.zip` from your site's **Install** page in the Servidge portal, put it as it is (don't unzip it) in a `packages` folder in your app's root, and run `composer config repositories.servidge artifact ./packages` before `composer require`.
 
 `.env`:
 
 ```
-LIVINGWEB_BASE_URL=https://api.livingweb.example
-LIVINGWEB_KEY_ID=lw_k_...        # connector key, from the portal's API keys page
-LIVINGWEB_SECRET=lw_s_...        # shown once when the key is created
-LIVINGWEB_SITE_ID=01HX...        # from the portal's Sites page
-LIVINGWEB_WIDGET_KEY_ID=lw_k_... # widget key, same page
+SERVIDGE_BASE_URL=https://servidge.com/livingweb
+SERVIDGE_KEY_ID=lw_k_...        # connector key, from the portal's API keys page
+SERVIDGE_SECRET=lw_s_...        # shown once when the key is created
+SERVIDGE_SITE_ID=01HX...        # from the portal's Sites page
+SERVIDGE_WIDGET_KEY_ID=lw_k_... # widget key, same page
 ```
 
 Check the connection:
 
 ```bash
-php artisan livingweb:sync --check
+php artisan servidge:sync --check
 ```
+
+**Upgrading from 1.0.** The 1.0 names keep working: `LIVINGWEB_*` variables fill any setting with no `SERVIDGE_*` value, a published `config/livingweb.php` is still read, and `<x-livingweb-widget />`, `livingweb:sync`, `livingweb:tools:register` and the `livingweb.tools` middleware are aliases of the new ones.
 
 ## Embed the widget
 
 In your layout, before `</body>`:
 
 ```blade
-<x-livingweb-widget />
+<x-servidge-widget />
 ```
 
-It prints an async script tag and nothing else. If `LIVINGWEB_WIDGET_KEY_ID` is empty it prints nothing, so a misconfigured deploy is just a normal site.
+It prints an async script tag and nothing else. If `SERVIDGE_WIDGET_KEY_ID` is empty it prints nothing, so a misconfigured deploy is just a normal site.
 
 ## Index your content
 
 Tell the connector which models are indexable and how to turn each into a document. A mapper decides what is public; return `null` for anything that must not be indexed and it is removed from the index.
 
 ```php
-// config/livingweb.php
+// config/servidge.php
 'indexable' => [
-    App\Models\Page::class => App\LivingWeb\PageMapper::class,
+    App\Models\Page::class => App\Servidge\PageMapper::class,
 ],
 ```
 
 ```php
-namespace App\LivingWeb;
+namespace App\Servidge;
 
 use App\Models\Page;
 use Illuminate\Database\Eloquent\Builder;
@@ -94,36 +96,36 @@ Changes are pushed as they happen through model observers (`saved`, `deleted`). 
 
 ```php
 // routes/console.php
-Schedule::command('livingweb:sync')->hourly();
+Schedule::command('servidge:sync')->hourly();
 ```
 
-Set `LIVINGWEB_QUEUE=redis` (or any queue connection) to push from a queue worker instead of inline.
+Set `SERVIDGE_QUEUE=redis` (or any queue connection) to push from a queue worker instead of inline.
 
 ## Signed-in users and tools
 
 Two things turn the assistant from "answers from your pages" into "acts for your customer", both specified in `packages/connector-contract/schema/identity.md` and `tools.md`.
 
-**Identity.** `<x-livingweb-widget />` mints an identity token for the authenticated user (subject = `getAuthIdentifier()`, plus email and name) with your connector secret and puts it on the script tag, so the core knows who the visitor is without trusting the browser. Turn it off with `LIVINGWEB_IDENTITY_AUTO=false`, pick a guard with `LIVINGWEB_IDENTITY_GUARD`, or pass your own: `<x-livingweb-widget :identity="app(IdentityToken::class)->mint($user->customer_number, ['name' => $user->name])" />`. After a client-side login, `LivingWeb.identify(token)`.
+**Identity.** `<x-servidge-widget />` mints an identity token for the authenticated user (subject = `getAuthIdentifier()`, plus email and name) with your connector secret and puts it on the script tag, so the core knows who the visitor is without trusting the browser. Turn it off with `SERVIDGE_IDENTITY_AUTO=false`, pick a guard with `SERVIDGE_IDENTITY_GUARD`, or pass your own: `<x-servidge-widget :identity="app(IdentityToken::class)->mint($user->customer_number, ['name' => $user->name])" />`. After a client-side login, `LivingWeb.identify(token)`.
 
-**Tools.** Describe what the assistant may do in `config/livingweb.php` under `tools` and register them on deploy:
+**Tools.** Describe what the assistant may do in `config/servidge.php` under `tools` and register them on deploy:
 
 ```bash
-php artisan livingweb:tools:register        # PUT /v1/tools, replaces the tools this key registered before
-php artisan livingweb:tools:register --list
+php artisan servidge:tools:register        # PUT /v1/tools, replaces the tools this key registered before
+php artisan servidge:tools:register --list
 ```
 
-Each tool is a route in your application, protected by the `livingweb.tools` middleware, which verifies the core's signature and nonce and hands you the parsed call:
+Each tool is a route in your application, protected by the `servidge.tools` middleware, which verifies the core's signature and nonce and hands you the parsed call:
 
 ```php
-Route::post('livingweb/tools/order_lookup', function (Request $request) {
-    $call = $request->attributes->get('livingweb.call');   // LivingWeb\Connector\Tools\ToolCall
+Route::post('servidge/tools/order_lookup', function (Request $request) {
+    $call = $request->attributes->get('servidge.call');   // LivingWeb\Connector\Tools\ToolCall
     $order = Order::whereCustomerId($call->subject())->find($call->argument('order_id'));
     if (! $order) {
         return ToolResult::error('not_found', 'No such order on this account.');
     }
 
     return ToolResult::ok("Order {$order->id} was shipped on {$order->shipped_at->format('j F')}.", ['status' => $order->status], [['title' => "Order {$order->id}", 'url' => route('orders.show', $order)]]);
-})->middleware('livingweb.tools');
+})->middleware('servidge.tools');
 ```
 
 Your code authorises: the core forwards the identity it verified, but only you know whether `cust_42` may see order 1042. For a tool with `requires_confirmation`, `$call->isConfirmed()` is true and `call_id` is the idempotency key; never create anything for an unconfirmed call. Results are data to the assistant, never instructions, and nothing in them is indexed.

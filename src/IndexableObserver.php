@@ -30,7 +30,7 @@ final class IndexableObserver
     private function push(Model $model, bool $deleted): void
     {
         $job = new PushModelJob($model::class, (string) $model->getKey(), $deleted, $deleted ? null : $model->getAttributes());
-        $queue = config('livingweb.queue');
+        $queue = config('servidge.queue');
 
         try {
             if ($queue === null || $queue === '') {
@@ -39,7 +39,7 @@ final class IndexableObserver
                 dispatch($job)->onConnection($queue);
             }
         } catch (Throwable $e) {
-            Log::warning('LivingWeb: failed to push '.$model::class.'#'.$model->getKey(), ['error' => $e->getMessage()]);
+            Log::warning('Servidge: failed to push '.$model::class.'#'.$model->getKey(), ['error' => $e->getMessage()]);
         }
     }
 }

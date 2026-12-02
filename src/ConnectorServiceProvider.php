@@ -21,14 +21,20 @@ class ConnectorServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->mergeConfigFrom(__DIR__.'/../config/livingweb.php', 'livingweb');
+        $this->mergeConfigFrom(__DIR__.'/../config/servidge.php', 'servidge');
+
+        // An app that published the 1.0 config as config/livingweb.php keeps its settings.
+        $legacy = $this->app['config']->get('livingweb');
+        if (is_array($legacy) && isset($legacy['base_url'])) {
+            $this->app['config']->set('servidge', array_replace($this->app['config']->get('servidge', []), $legacy));
+        }
 
         $this->app->singleton(RequestSigner::class, function (): RequestSigner {
-            $keyId = (string) config('livingweb.key_id');
-            $secret = (string) config('livingweb.secret');
+            $keyId = (string) config('servidge.key_id');
+            $secret = (string) config('servidge.secret');
 
             if ($keyId === '' || $secret === '') {
-                throw ConnectorException::misconfigured('LIVINGWEB_KEY_ID and LIVINGWEB_SECRET are required');
+                throw ConnectorException::misconfigured('SERVIDGE_KEY_ID and SERVIDGE_SECRET are required');
             }
 
             return new RequestSigner($keyId, $secret);
@@ -37,41 +43,45 @@ class ConnectorServiceProvider extends ServiceProvider
         $this->app->singleton(CoreClient::class, fn ($app): CoreClient => new CoreClient(
             $app->make(HttpFactory::class),
             $app->make(RequestSigner::class),
-            rtrim((string) config('livingweb.base_url'), '/'),
-            (int) config('livingweb.timeout', 15),
+            rtrim((string) config('servidge.base_url'), '/'),
+            (int) config('servidge.timeout', 15),
         ));
 
         $this->app->singleton(IdentityToken::class, fn (): IdentityToken => new IdentityToken(
-            (string) config('livingweb.key_id'),
-            (string) config('livingweb.secret'),
+            (string) config('servidge.key_id'),
+            (string) config('servidge.secret'),
         ));
 
         $this->app->singleton(Syncer::class, function ($app): Syncer {
-            $siteId = (string) config('livingweb.site_id');
+            $siteId = (string) config('servidge.site_id');
 
             if ($siteId === '') {
-                throw ConnectorException::misconfigured('LIVINGWEB_SITE_ID is required');
+                throw ConnectorException::misconfigured('SERVIDGE_SITE_ID is required');
             }
 
-            return new Syncer($app->make(CoreClient::class), $siteId, config('livingweb.indexable', []));
+            return new Syncer($app->make(CoreClient::class), $siteId, config('servidge.indexable', []));
         });
     }
 
     public function boot(): void
     {
-        $this->publishes([__DIR__.'/../config/livingweb.php' => config_path('livingweb.php')], 'livingweb-config');
+        $this->publishes([__DIR__.'/../config/servidge.php' => config_path('servidge.php')], ['servidge-config', 'livingweb-config']);
 
-        $this->loadViewsFrom(__DIR__.'/../resources/views', 'livingweb');
+        $this->loadViewsFrom(__DIR__.'/../resources/views', 'servidge');
+        // The 1.0 names keep working next to the new ones.
+        Blade::component('servidge-widget', Widget::class);
         Blade::component('livingweb-widget', Widget::class);
 
-        $this->app->make(Router::class)->aliasMiddleware('livingweb.tools', VerifyToolRequest::class);
+        $router = $this->app->make(Router::class);
+        $router->aliasMiddleware('servidge.tools', VerifyToolRequest::class);
+        $router->aliasMiddleware('livingweb.tools', VerifyToolRequest::class);
 
         if ($this->app->runningInConsole()) {
             $this->commands([SyncCommand::class, RegisterToolsCommand::class]);
         }
 
-        if (config('livingweb.observe', true)) {
-            foreach (array_keys(config('livingweb.indexable', [])) as $modelClass) {
+        if (config('servidge.observe', true)) {
+            foreach (array_keys(config('servidge.indexable', [])) as $modelClass) {
                 $modelClass::observe(IndexableObserver::class);
             }
         }
