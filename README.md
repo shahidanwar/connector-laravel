@@ -4,15 +4,12 @@ Connects a Laravel application to the LivingWeb core: embeds the assistant widge
 
 ## Install
 
-Download `servidge-connector-laravel.zip` from your site's **Install** page in the LivingWeb portal. Make a `packages` folder in your app's root and put the zip in it as it is (don't unzip it), then:
-
 ```bash
-composer config repositories.servidge artifact ./packages
 composer require servidge/connector-laravel
 php artisan vendor:publish --tag=livingweb-config
 ```
 
-Once the package is on Packagist, the first command isn't needed. To upgrade, replace the zip with the newer one and run `composer update servidge/connector-laravel`.
+If the server can't reach Packagist, download `servidge-connector-laravel.zip` from your site's **Install** page in the LivingWeb portal, put it as it is (don't unzip it) in a `packages` folder in your app's root, and run `composer config repositories.servidge artifact ./packages` before `composer require`.
 
 `.env`:
 
